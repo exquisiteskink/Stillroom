@@ -85,8 +85,8 @@ fun ShoppingScreen(model: ShoppingViewModel, grants: Set<String>?) {
                     LabeledTextField(listName, { listName = it }, "List name", singleLine = true)
                     SecondaryButton(onClick = { model.createList(listName); listName = ""; creatingList = false }, enabled = !state.busy && listName.isNotBlank() && listName.length <= 100) { Text("Save list") }
                 }
-                state.changes.firstOrNull { it.state in setOf("conflict", "needs-review") }?.let { change ->
-                    Text("A shopping change needs review.", color = MaterialTheme.colorScheme.error)
+                state.changes.firstOrNull { it.state in setOf("conflict", "needs-review", "failed") }?.let { change ->
+                    Text(if (change.state == "failed") "A shopping change could not be saved." else "A shopping change needs review.", color = MaterialTheme.colorScheme.error)
                     SecondaryButton(onClick = { conflict = change }) { Text("Review change") }
                 }
                 if (estimate != null) Text("About ${estimate.knownTotal.stripTrailingZeros().toPlainString()} · ${estimate.unknownRows} items without a price yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -233,4 +233,5 @@ private fun ShoppingConflict(change: ShoppingChange, busy: Boolean, onServer: ()
         SecondaryButton(onClick = { onMerge(observed) }, enabled = !busy) { Text("Review a merged edit") }
     }
     if (change.kind == "purchase") Text("Purchases are never resent from conflict review. A reserved or completed purchase keeps its receipt to prevent duplicates.")
+    if (change.state == "failed") Text("Grocy rejected this change. Keeping the server version unlocks the item for a new attempt.")
 }

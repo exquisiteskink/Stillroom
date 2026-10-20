@@ -18,11 +18,11 @@ class GrocyRecipeRepository(private val grants:Set<String>?,private val db:Accou
         if(ShoppingAccess.allowed(grants)) entities.addAll(listOf("shopping_lists","shopping_list"))
         for(e in entities.filter { cache.capabilities().allows("/objects/$it") }) {
             val path="/objects/$e"
-            val value=if(fresh)cache.readFresh(path)!! else cache.read(path).let { stale=stale||it.stale;Json.parseToJsonElement(it.payload) }
+            val value=if(fresh)cache.readFresh(path) ?: error("Grocy did not return $path.") else cache.read(path).let { stale=stale||it.stale;Json.parseToJsonElement(it.payload) }
             resources[e]=value.jsonArray.map { it.jsonObject }
         }
         if(cache.capabilities().enabled("STOCK") && StockAccess.canRead(grants)) {
-            val value=if(fresh)cache.readFresh("/stock")!! else cache.read("/stock").let { stale=stale||it.stale;Json.parseToJsonElement(it.payload) }
+            val value=if(fresh)cache.readFresh("/stock") ?: error("Grocy did not return /stock.") else cache.read("/stock").let { stale=stale||it.stale;Json.parseToJsonElement(it.payload) }
             resources["stock"]=value.jsonArray.map { it.jsonObject }
         }
         try {
@@ -97,8 +97,13 @@ class GrocyRecipeRepository(private val grants:Set<String>?,private val db:Accou
             require(s.factor(p,row.recipeId("qu_id") ?: error("Select a unit."))!=null)
             require(row.recipeDecimal("amount")?.signum()==1)
         }
-        val id=UUID.randomUUID().toString()
-        db.put("recipe-import",id,JsonArray(ingredients).toString())
+        // The same reviewed import always maps to the same operation, so a retry cannot create a second recipe.
+        val id=UUID.nameUUIDFromBytes(("stillroom-recipe-import\n"+fields.toString()+"\n"+JsonArray(ingredients).toString()).toByteArray(Charsets.UTF_8)).toString()
+        when(db.operation(id)?.state) {
+            "failed" -> error("This import was not saved. Dismiss it in Pending changes before trying an unchanged import again.")
+            "needs-review" -> error("This import's outcome is uncertain. Check Pending changes and Grocy before importing it again.")
+            null -> db.put("recipe-import",id,JsonArray(ingredients).toString())
+        }
         return cache.enqueue("POST","/objects/recipes",fields.toString(),"/objects/recipes",operationId=id)
     }
     override suspend fun operations():List<PendingChange> { access();return db.operations().filter { it.path.startsWith("/objects/recipes") || it.path.startsWith("/objects/meal_plan") || db.get("recipe-consume",it.clientOperationId)!=null }.map { PendingChange(it.clientOperationId,it.method,it.path,it.state,it.detail,false) } }

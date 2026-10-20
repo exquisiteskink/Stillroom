@@ -4,6 +4,12 @@ Authorized stage: **11 only**, per the user request on 2026-10-07. Stages 0 thro
 
 Current scope: Stages 0–11 and the subsequent 0.3 additions are complete. On 2026-10-11 the user authorized publishing the shopping-trip abandonment and reliability fixes as version 0.4.1. This is maintenance of existing shopping and scanner behavior; no new feature stage is authorized.
 
+## Release 0.4.2 preparation — 2026-10-20
+
+Published maintenance release for the uncertain-change recovery, failed-shopping recovery, recipe-import idempotence, and robustness fixes. Android versionName is 0.4.2; versionCode is 6. User release notes: [CHANGELOG.md](../CHANGELOG.md).
+
+Validation: `:app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :fractions:test :app:lintDebug` passed. App host tests: **289 cases, 283 passed, 6 skipped, 0 failures/errors**; fractions tests passed. Signed APK metadata: `app.stillroom`, versionName **0.4.2**, versionCode **6**; certificate SHA-256 `35b617c8fd0a8bfa1aad1d63abd4f361629d031007c85a58a3b2df4f28f60d3b`; APK SHA-256 `a068dbf293cd0404589aa79d6b551b8674d6202e05c754747f2032be3e3677b7`. No live Grocy, emulator, physical-phone/camera, notification-delivery, or installation checks were claimed for this maintenance pass.
+
 Current gate for this maintenance: debug build, full host regression suite, shopping/add-on/priority-one scoped coverage gates, separate Android lint, and diff review. Historical stage gates remain documented below.
 
 ## Release 0.4.1 preparation — 2026-10-11

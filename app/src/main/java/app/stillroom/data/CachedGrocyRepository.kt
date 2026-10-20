@@ -198,4 +198,26 @@ class CachedGrocyRepository(
             database.reconcile(id, observed.payload, matches)
         }
     }
+
+    /** The user verified in Grocy that an uncertain mutation was applied. */
+    suspend fun acceptObserved(id: String) = withContext(Dispatchers.IO) {
+        val operation = database.operation(id) ?: error("Unknown operation.")
+        require(operation.state == "needs-review") { "Only an uncertain change can be confirmed after review." }
+        check(database.acceptObserved(id, operation.observedPayload)) { "This change is no longer awaiting review." }
+    }
+
+    /** The user verified in Grocy that an uncertain or rejected mutation was not applied. */
+    suspend fun retry(id: String) = withContext(Dispatchers.IO) {
+        val operation = database.operation(id) ?: error("Unknown operation.")
+        require(operation.state in setOf("failed", "needs-review")) { "Only a failed or uncertain change can be retried." }
+        check(database.retry(id)) { "This change is no longer available to retry." }
+        drain()
+    }
+
+    /** The user reviewed Grocy and chose not to replay this failed or uncertain mutation. */
+    suspend fun dismiss(id: String) = withContext(Dispatchers.IO) {
+        val operation = database.operation(id) ?: error("Unknown operation.")
+        require(operation.state in setOf("failed", "needs-review")) { "Only a failed or uncertain change can be dismissed." }
+        check(database.dismiss(id, "Dismissed after checking Grocy. This change will not be resent.")) { "This change is no longer available to dismiss." }
+    }
 }

@@ -41,13 +41,45 @@ class RecipeFiles(private val address:ServerAddress,private val key:String) {
         return recipeBytes(client,builder.build(),5_242_880)
     }
 }
-/** Resolves only public addresses. A single instance, so pooled connections stay reusable across readers. */
+/** Resolves only globally routable addresses. A single instance, so pooled connections stay reusable across readers. */
 private object PublicOnlyDns:Dns {
     override fun lookup(hostname:String):List<InetAddress> {
         val addresses=InetAddress.getAllByName(hostname).toList()
-        check(addresses.isNotEmpty() && addresses.none { it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress || it.isSiteLocalAddress || it.isMulticastAddress || (it.address.size==16 && (it.address[0].toInt() and 0xfe)==0xfc) }) { "Use a public recipe URL." }
+        check(addresses.isNotEmpty() && addresses.all(::isPublicAddress)) { "Use a public recipe URL." }
         return addresses
     }
+}
+
+/** Explicit non-public ranges, including CGNAT and IPv4-compatible/mapped IPv6 that Java predicates miss. */
+internal fun isPublicAddress(address:InetAddress):Boolean {
+    val b=address.address.map { it.toInt() and 0xff }
+    if(address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress || address.isMulticastAddress) return false
+    if(b.size==4) {
+        val first=b[0]; val second=b[1]; val third=b[2]
+        return !(first==0 || first==10 || first==127 ||
+            (first==100 && second in 64..127) ||
+            (first==169 && second==254) ||
+            (first==172 && second in 16..31) ||
+            (first==192 && second==0 && third==0) ||
+            (first==192 && second==0 && third==2) ||
+            (first==192 && second==88 && third==99) ||
+            (first==192 && second==168) ||
+            (first==198 && second in 18..19) ||
+            (first==198 && second==51 && third==100) ||
+            (first==203 && second==0 && third==113) ||
+            first>=224)
+    }
+    if(b.size==16) {
+        // Only global unicast (2000::/3), with special/documentation/transition prefixes removed.
+        if(b[0] !in 0x20..0x3f) return false
+        if(b[0]==0x20 && b[1]==0x01 && b[2]==0x00 && b[3]==0x00) return false // Teredo
+        if(b[0]==0x20 && b[1]==0x01 && b[2]==0x0d && b[3]==0xb8) return false // documentation
+        if(b[0]==0x20 && b[1]==0x01 && b[2]==0x00 && ((b[3] and 0xf0) in setOf(0x10,0x20))) return false // ORCHID
+        if(b[0]==0x20 && b[1]==0x02) return false // 6to4
+        if(b[0]==0x3f && b[1]==0xff && (b[2] and 0xf0)==0x00) return false // documentation
+        return true
+    }
+    return false
 }
 /** Anonymous URL reader: only public HTTPS hosts, no redirects, no cookies, no household payload. */
 class RecipeUrlReader {

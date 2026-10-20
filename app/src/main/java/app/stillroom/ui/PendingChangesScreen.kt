@@ -17,6 +17,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.stillroom.data.AndroidAccountsRepository
 import app.stillroom.domain.PendingChange
+import app.stillroom.domain.PendingResolution
 import app.stillroom.domain.ManagePendingChanges
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +61,14 @@ class PendingChangesViewModel(private val changes: ManagePendingChanges) : ViewM
             catch (_: Exception) { if (generation == generationAtStart) status.value = "Server state unavailable. Change still needs review." }
         }
     }
+    fun resolve(id: String, resolution: PendingResolution) {
+        val generationAtStart = generation
+        viewModelScope.launch {
+            try { changes.resolve(id, resolution); if (generation == generationAtStart) refresh() }
+            catch (_: CancellationException) { }
+            catch (_: Exception) { if (generation == generationAtStart) status.value = "Could not update this change. Refresh to try again." }
+        }
+    }
 }
 
 @Composable
@@ -84,8 +93,18 @@ fun PendingChangesScreen(accounts: AndroidAccountsRepository) {
                     Text(changeTitle(row.path), style = MaterialTheme.typography.titleMedium)
                     Text(changeStatus(row.state), style = MaterialTheme.typography.bodyMedium)
                     row.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    if (row.serverStateRead && row.state != "confirmed") Text("Grocy was checked. This change still needs review.")
-                    if (row.state == "needs-review") QuietButton(onClick = { model.reconcile(row.clientOperationId) }) { Text("Check Grocy") }
+                    if (row.serverStateRead && row.state != "confirmed") Text("Grocy was checked. Confirm below what Grocy actually contains.")
+                    if (row.state == "needs-review") {
+                        Text("Check Grocy, then choose the result. Confirming or retrying a mutation that may already have been applied can duplicate it.")
+                        QuietButton(onClick = { model.reconcile(row.clientOperationId) }) { Text("Check Grocy") }
+                        QuietButton(onClick = { model.resolve(row.clientOperationId, PendingResolution.ConfirmApplied) }) { Text("Grocy has this change") }
+                        QuietButton(onClick = { model.resolve(row.clientOperationId, PendingResolution.Retry) }) { Text("Grocy does not have it — retry") }
+                        QuietButton(onClick = { model.resolve(row.clientOperationId, PendingResolution.Dismiss) }) { Text("Grocy does not have it — dismiss") }
+                    }
+                    if (row.state == "failed") {
+                        QuietButton(onClick = { model.resolve(row.clientOperationId, PendingResolution.Retry) }) { Text("Retry") }
+                        QuietButton(onClick = { model.resolve(row.clientOperationId, PendingResolution.Dismiss) }) { Text("Dismiss") }
+                    }
                     var details by remember(row.clientOperationId) { mutableStateOf(false) }
                     QuietButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Show details") }
                     if (details) {

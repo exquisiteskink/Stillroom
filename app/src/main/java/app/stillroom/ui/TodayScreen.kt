@@ -115,7 +115,7 @@ import java.util.Locale
                     Text("View other chores in Household.", color=MaterialTheme.colorScheme.onSurfaceVariant)
                     QuietButton(onClick={open(Section.Household)}){Text("View chores")}
                 } }
-            } else items(s.chores, key={ it.catalogText("chore_id")+it.catalogText("chore_name") }) { chore ->
+            } else items(s.chores, key={ "chore-${it.catalogText("chore_id")}" }) { chore ->
                 KitchenCard(onClick={open(Section.Household)}) {
                     Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text(chore.catalogText("chore_name"), style=MaterialTheme.typography.titleMedium)
@@ -132,7 +132,7 @@ import java.util.Locale
                     Text("Plan a meal in Meals.", color=MaterialTheme.colorScheme.onSurfaceVariant)
                     QuietButton(onClick={open(Section.Meals)}){Text("View meals")}
                 } }
-            } else items(s.meals, key={ it.catalogText("id")+it.catalogText("recipe_name") }) { row ->
+            } else items(s.meals, key={ "meal-${it.catalogText("id")}" }) { row ->
                 KitchenCard(onClick={
                     when (row.catalogText("type")) {
                         "recipe" -> row.catalogId("recipe_id")?.let(openRecipe) ?: open(Section.Meals)

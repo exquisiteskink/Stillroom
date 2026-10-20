@@ -35,6 +35,13 @@ class ShoppingTest {
         assertNotEquals(ShoppingClaims.id("shopping_list", row), ShoppingClaims.id("shopping_lists", row))
         assertNotEquals(ShoppingClaims.id("shopping_list", row), ShoppingClaims.id("shopping_list", JsonObject(row + ("row_created_timestamp" to JsonPrimitive("later")))))
     }
+    @Test fun nonPositiveConversionsAreTreatedAsUnknown() {
+        val snapshot = ShoppingSnapshot(mapOf(
+            "products" to Json.parseToJsonElement("""[{"id":2,"qu_id_stock":1}]""").jsonArray,
+            "quantity_unit_conversions_resolved" to Json.parseToJsonElement("""[{"product_id":2,"from_qu_id":4,"to_qu_id":1,"factor":0}]""").jsonArray,
+        ), false)
+        assertNull(snapshot.factor("2", "4"))
+    }
     @Test fun groupingConversionsAndQueuedProjectionKeepServerValuesIntact() {
         val snapshot = ShoppingSnapshot(mapOf(
             "shopping_list" to Json.parseToJsonElement("""[{"id":1,"shopping_list_id":1,"product_id":2,"amount":2,"done":0,"note":"server"}]""").jsonArray,

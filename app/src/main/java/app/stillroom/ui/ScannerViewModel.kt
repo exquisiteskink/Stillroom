@@ -124,6 +124,8 @@ class ScannerViewModel(private val accounts:AndroidAccountsRepository):ViewModel
         val product=scanner.createdProduct(operation)
         publish { it.copy(product=product,error=if(product==null) "Could not confirm product creation. Check changes before trying again." else null) }
     }
+    /** Stop waiting for an unresolved creation only after the user has checked Grocy and Pending changes. */
+    fun clearCreationLock() { if(!state.value.busy)ui.update { it.copy(createOperation=null,error=null) } }
     private fun execute(action:suspend AccountBoundState<ScannerUiState>.Publisher.(ManageScanner)->Unit) {
         if(state.value.busy || state.value.denied) return
         val bound=ui.publisher()

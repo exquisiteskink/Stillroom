@@ -69,7 +69,7 @@ data class ShoppingSnapshot(val resources: Map<String, JsonArray>, val stale: Bo
     fun factor(productId: String, unitId: String): BigDecimal? {
         val product = rows("products").find { it.shoppingText("id") == productId } ?: return null
         if (product.shoppingText("qu_id_stock") == unitId) return BigDecimal.ONE
-        return rows("quantity_unit_conversions_resolved").find { it.shoppingText("product_id") == productId && it.shoppingText("from_qu_id") == unitId && it.shoppingText("to_qu_id") == product.shoppingText("qu_id_stock") }?.shoppingDecimal("factor")
+        return rows("quantity_unit_conversions_resolved").find { it.shoppingText("product_id") == productId && it.shoppingText("from_qu_id") == unitId && it.shoppingText("to_qu_id") == product.shoppingText("qu_id_stock") }?.shoppingDecimal("factor")?.takeIf { it.signum() > 0 }
     }
 }
 data class ShoppingChange(

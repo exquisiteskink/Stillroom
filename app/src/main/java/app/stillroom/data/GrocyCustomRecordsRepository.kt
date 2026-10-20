@@ -48,12 +48,12 @@ class GrocyCustomRecordsRepository(private val grants:Set<String>?,private val d
         val fresh=entity(entity);require(id>0)
         val row=cache.readFresh("/objects/userobjects/$id")?.jsonObject ?: error("This record no longer exists.")
         require(row.catalogId("userentity_id")==fresh.catalogId("id")) { "Record belongs to a different custom entity." }
-        return cache.readFresh("/userfields/${fieldEntity(fresh)}/$id")!!.jsonObject
+        return cache.readFresh("/userfields/${fieldEntity(fresh)}/$id")?.jsonObject ?: JsonObject(emptyMap())
     }
     override suspend fun save(entity:JsonObject,id:Long?,values:JsonObject,baseline:JsonObject):String {
         val fresh=entity(entity)
         val name=fieldEntity(fresh)
-        val definitions=UserfieldDefinition.parse(cache.readFresh("/objects/userfields")!!.jsonArray.map { it.jsonObject },name)
+        val definitions=UserfieldDefinition.parse((cache.readFresh("/objects/userfields") ?: error("Grocy did not return custom-field definitions.")).jsonArray.map { it.jsonObject },name)
         val normalized=buildJsonObject {
             for((key,value) in values) {
                 val field=definitions.singleOrNull { it.name==key } ?: error("Custom fields changed. Refresh first.")

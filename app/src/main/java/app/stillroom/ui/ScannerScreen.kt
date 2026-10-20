@@ -83,7 +83,11 @@ fun ScannerScreen(model:ScannerViewModel,stock:StockViewModel,account:Account,on
                 val products=stockState.rows("/objects/products").mapNotNull { row -> row.text("id").toLongOrNull()?.let { it to row.text("name").ifBlank { "Product $it" } } }
                 if(products.isEmpty()) LaunchedEffect(result.code.raw) { stock.refresh() }
                 ProductReview(result,state.units,state.locations,products,state.busy || state.createOperation!=null,model::create,model::attach)
-                if(creationLocked) QuietButton(onClick=model::checkCreation,enabled=!locked) { Text("Check product status") }
+                if(creationLocked) {
+                    QuietButton(onClick=model::checkCreation,enabled=!locked) { Text("Check product status") }
+                    Text("If you checked Grocy and Pending changes, you can stop waiting and scan again.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    QuietButton(onClick=model::clearCreationLock,enabled=!locked) { Text("Stop waiting for this creation") }
+                }
                 if(state.createOperation!=null) QuietButton(onClick=onReviewChanges,enabled=!locked) { Text("Check changes") }
             } else Text("No product matches this barcode. Ask someone with product-edit access to add it in Grocy.")
         } else if(state.candidates.isNotEmpty()) {

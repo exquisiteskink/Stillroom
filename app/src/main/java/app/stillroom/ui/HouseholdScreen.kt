@@ -47,7 +47,7 @@ fun HouseholdChoresScreen(model: HouseholdViewModel, account: Account) {
         }
         groups.filterValues { it.isNotEmpty() }.forEach { (group, rows) ->
             item { KitchenSectionTitle(group, Modifier.padding(top = 8.dp)) }
-            items(rows, key = { it.houseText("chore_id") + it.houseText("chore_name") }) { row ->
+            items(rows, key = { "chore-${it.houseText("chore_id")}" }) { row ->
                 val id = row.houseId("chore_id")!!
                 val waiting = state.operations.any { it.path == "/chores/$id/execute" && it.state in setOf("pending", "in-flight", "needs-review", "guarded") }
                 val canComplete = HouseholdAccess.has(account.permissions, "CHORE_TRACK_EXECUTION")
@@ -157,7 +157,7 @@ fun HouseholdTasksScreen(model: HouseholdViewModel, account: Account) {
                         Modifier.padding(top = 8.dp),
                     )
                 }
-                items(tasks, key = { it.houseText("id") + it.houseText("name") }) { task ->
+                items(tasks, key = { "task-${it.houseText("id")}" }) { task ->
                     val id = task.houseId("id")!!
                     val waiting = state.operations.any { it.path in setOf("/tasks/$id/complete","/tasks/$id/undo") && it.state in setOf("pending", "in-flight", "needs-review") }
                     val assigned = state.snapshot.users.firstOrNull { it.houseId("id") == task.houseId("assigned_to_user_id") }

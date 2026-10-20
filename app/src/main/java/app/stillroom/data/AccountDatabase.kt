@@ -60,6 +60,12 @@ interface AccountDao {
     /** A mutation that was claimed but never sent becomes inert. Guarded rows only: confirmed work and uncertain outcomes are never discarded. */
     @Query("UPDATE outbox SET state='failed', detail=:detail WHERE clientOperationId=:id AND state='guarded'") fun abandonGuarded(id: String, detail: String): Int
     @Query("UPDATE outbox SET observedPayload=:payload, state=:state WHERE clientOperationId=:id AND state='needs-review'") fun reconcile(id: String, payload: String, state: String)
+    /** The user inspected Grocy and confirmed the mutation is already there. */
+    @Query("UPDATE outbox SET state='confirmed', observedPayload=:payload, detail=NULL WHERE clientOperationId=:id AND state='needs-review'") fun acceptObserved(id: String, payload: String?): Int
+    /** The user inspected Grocy and confirmed the mutation was not applied; sending it again is deliberate. */
+    @Query("UPDATE outbox SET state='pending', detail=NULL WHERE clientOperationId=:id AND state IN ('failed','needs-review')") fun retry(id: String): Int
+    /** The user inspected Grocy and chose not to replay this operation. */
+    @Query("UPDATE outbox SET state='failed', detail=:detail WHERE clientOperationId=:id AND state IN ('failed','needs-review')") fun dismiss(id: String, detail: String): Int
 }
 
 @Database(entities = [CachedRow::class, OutboxOperation::class, ShoppingOperation::class], version = 3, exportSchema = true)
@@ -124,13 +130,16 @@ class AccountDatabase(context: Context, id: AccountId, namespace: String = "acco
     @Synchronized fun reconcile(id: String, payload: String, confirmed: Boolean) {
         checkOpen(); room.rows().reconcile(id, payload, if (confirmed) "confirmed" else "needs-review")
     }
+    @Synchronized fun acceptObserved(id: String, payload: String?): Boolean { checkOpen(); return room.rows().acceptObserved(id, payload) == 1 }
+    @Synchronized fun retry(id: String): Boolean { checkOpen(); return room.rows().retry(id) == 1 }
+    @Synchronized fun dismiss(id: String, detail: String): Boolean { checkOpen(); return room.rows().dismiss(id, detail) == 1 }
     @Synchronized fun shoppingOperations(): List<ShoppingOperation> { checkOpen(); return room.rows().shoppingOperations() }
     @Synchronized fun shoppingOperation(id: String): ShoppingOperation? { checkOpen(); return room.rows().shoppingOperation(id) }
     @Synchronized fun saveShopping(operation: ShoppingOperation) { checkOpen(); room.rows().shopping(operation) }
     @Synchronized fun queueShopping(operation: ShoppingOperation): String {
         checkOpen()
         val sameRow = room.rows().shoppingOperations().filter { it.entity == operation.entity && it.rowId != null && it.rowId == operation.rowId && it.baseline?.let { value -> kotlinx.serialization.json.Json.parseToJsonElement(value).jsonObject["row_created_timestamp"] } == operation.baseline?.let { value -> kotlinx.serialization.json.Json.parseToJsonElement(value).jsonObject["row_created_timestamp"] } }
-        if (operation.kind == "purchase") sameRow.firstOrNull { it.kind == "purchase" && it.state != "discarded" }?.let {
+        if (operation.kind == "purchase") sameRow.firstOrNull { it.kind == "purchase" && it.state !in setOf("failed", "discarded") }?.let {
             require(it.desired == operation.desired) { "This item already has a reviewed purchase. Create a new item for another purchase." }
             return it.id
         }

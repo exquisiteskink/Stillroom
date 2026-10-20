@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.2 — 2026-10-20
+
+Reliability update: uncertain changes are no longer dead ends, failed shopping actions can be cleared, and repeated imports cannot create duplicate recipes. Download `Stillroom-0.4.2.apk` from [Releases](https://github.com/exquisiteskink/Stillroom/releases/latest) and install it over 0.4.1 to keep your saved accounts.
+
+### Recover from uncertain changes
+
+- Pending changes now shows only work that still needs attention, not every operation ever confirmed.
+- After checking Grocy, an uncertain change can be marked as already applied, deliberately retried, or dismissed. Failed operations can also be retried or dismissed.
+- This removes the permanent block that could previously leave stock, task, chore, catalog, recipe, and scanner operations stuck after a timeout or ambiguous server response.
+- Scanner product creation offers an explicit way to stop waiting after the user has checked Grocy and Pending changes.
+
+### Shopping and imports
+
+- Failed shopping edits, removals, and purchases now appear in review and can be cleared with **Keep server version**, unlocking the item for a new attempt.
+- A failed purchase no longer reuses its old failed operation when the item is checked out again.
+- The same recipe import now maps to one durable operation, so retrying after an interrupted import cannot create a duplicate recipe.
+- Shopping rows with an invalid zero unit conversion no longer crash the list.
+
+### Data and safety
+
+- Logging out now also clears account-scoped pantry display preferences and reminder delivery markers.
+- Grocy 404 responses during recipe and custom-record editing now produce a clear recovery message instead of a null-pointer failure.
+- Household, Today, and meal lists use unambiguous keys so records with numeric-looking names cannot collide.
+- Recipe-link fetching now rejects carrier-grade NAT and IPv4-compatible IPv6 addresses in addition to private, loopback, link-local, and documentation ranges.
+
 ## 0.4.1 — 2026-10-11
 
 A small update: a way out of a shopping trip that could not finish, plus fixes. Download `Stillroom-0.4.1.apk` from [Releases](https://github.com/exquisiteskink/Stillroom/releases/latest) and install it over your official 0.4 release to keep your saved accounts.

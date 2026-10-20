@@ -6,6 +6,7 @@ import app.stillroom.data.*
 import app.stillroom.domain.AccountId
 import app.stillroom.domain.ServerAddress
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 import okhttp3.mockwebserver.*
 import org.junit.*
 import org.junit.Assert.*
@@ -235,6 +236,36 @@ class OutboxTest {
         assertTrue(runCatching { repo.enqueue("POST", "/user", "bad", "/user") }.isFailure)
         assertTrue(runCatching { repo.enqueue("POST", "/user", "{}", "/user", "{} trailing") }.isFailure)
         assertTrue(db.operations().isEmpty()); assertEquals(0, server.requestCount)
+    }
+
+    @Test fun reviewedOperationsCanBeConfirmedRetriedOrDismissed() = runBlocking(Dispatchers.IO) {
+        val repo = repository()
+        val confirmed = enqueue(repo)
+        server.enqueue(MockResponse().setResponseCode(500)); repo.drain()
+        assertEquals("needs-review", db.operation(confirmed)!!.state)
+        repo.acceptObserved(confirmed)
+        assertEquals("confirmed", db.operation(confirmed)!!.state)
+
+        val retried = repo.enqueue("POST", "/objects/shopping_list", "{\"amount\":2}", "/objects/shopping_list/1")
+        server.enqueue(MockResponse().setResponseCode(400)); repo.drain()
+        assertEquals("failed", db.operation(retried)!!.state)
+        server.enqueue(MockResponse().setResponseCode(204)); repo.retry(retried)
+        assertEquals("confirmed", db.operation(retried)!!.state)
+
+        val dismissed = repo.enqueue("POST", "/objects/shopping_list", "{\"amount\":3}", "/objects/shopping_list/1")
+        server.enqueue(MockResponse().setResponseCode(400)); repo.drain()
+        repo.dismiss(dismissed)
+        assertEquals("failed", db.operation(dismissed)!!.state)
+        assertTrue(db.operation(dismissed)!!.detail!!.contains("Dismissed"))
+    }
+
+    @Test fun failedPurchaseDoesNotBlockAFreshCheckout() = runBlocking(Dispatchers.IO) {
+        val baseline = Json.parseToJsonElement("""{"id":5,"row_created_timestamp":"2026-10-07 13:00:00","shopping_list_id":1,"product_id":3,"amount":1,"done":0}""").jsonObject
+        val desired = """{"shopping_list_id":1,"product_id":3,"amount":1,"done":0}"""
+        db.saveShopping(ShoppingOperation("old-purchase", "purchase", "shopping_list", 5, baseline.toString(), desired, "failed"))
+        val next = db.queueShopping(ShoppingOperation("new-purchase", "purchase", "shopping_list", 5, baseline.toString(), desired))
+        assertEquals("new-purchase", next)
+        assertEquals("pending", db.shoppingOperation(next)!!.state)
     }
 
     @Test fun absentCacheAndNoExpectedStateRemainExplicitlyUnresolved() = runBlocking(Dispatchers.IO) {

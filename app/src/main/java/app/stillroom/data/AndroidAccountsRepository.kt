@@ -116,6 +116,8 @@ class AndroidAccountsRepository(
             // Closed leases reject even a non-cooperative late writer; deleted caches cannot be resurrected.
             AccountDatabase.delete(context, id, namespace)
             app.stillroom.background.CookingTimerStore(context).removeAccount(id)
+            app.stillroom.background.ReminderPreferences(context).removeAccount(id.value)
+            AndroidStockDetailsStore(context).clear(id.value)
             addonKeys.delete(id)
             store.delete(id)
             val remaining = state.value.accounts.filterNot { it.id == id }
@@ -134,9 +136,18 @@ class AndroidAccountsRepository(
     }
 
     override suspend fun pendingChanges(): List<app.stillroom.domain.PendingChange> = inSession {
-        it.cache.operations().map { row -> app.stillroom.domain.PendingChange(row.clientOperationId, row.method, row.path, row.state, row.detail, row.observedPayload != null) }
+        it.cache.operations()
+            .filter { row -> row.state in setOf("pending", "guarded", "in-flight", "needs-review", "failed") }
+            .map { row -> app.stillroom.domain.PendingChange(row.clientOperationId, row.method, row.path, row.state, row.detail, row.observedPayload != null) }
     }
     override suspend fun reconcileMutation(id: String) = inSession { it.grocy.reconcile(id) }
+    override suspend fun resolveMutation(id: String, resolution: PendingResolution) = inSession { bound ->
+        when (resolution) {
+            PendingResolution.ConfirmApplied -> bound.grocy.acceptObserved(id)
+            PendingResolution.Retry -> bound.grocy.retry(id)
+            PendingResolution.Dismiss -> bound.grocy.dismiss(id)
+        }
+    }
 
     suspend fun <T> withStock(block: suspend (app.stillroom.domain.ManageStock) -> T): T = inSession { bound ->
         val repository = GrocyStockRepository(bound.account.permissions, bound.grocy) {

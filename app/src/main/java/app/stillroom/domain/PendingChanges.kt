@@ -11,14 +11,19 @@ data class PendingChange(
     val serverStateRead: Boolean,
 )
 
+/** What the user verified after checking an uncertain operation in Grocy. */
+enum class PendingResolution { ConfirmApplied, Retry, Dismiss }
+
 interface PendingChangesRepository {
     val state: StateFlow<AccountState>
     suspend fun pendingChanges(): List<PendingChange>
     suspend fun reconcileMutation(id: String)
+    suspend fun resolveMutation(id: String, resolution: PendingResolution)
 }
 
 class ManagePendingChanges(private val repository: PendingChangesRepository) {
     val accounts = repository.state
     suspend fun list() = repository.pendingChanges()
     suspend fun reconcile(id: String) = repository.reconcileMutation(id)
+    suspend fun resolve(id: String, resolution: PendingResolution) = repository.resolveMutation(id, resolution)
 }

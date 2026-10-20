@@ -27,6 +27,7 @@ class ReminderPreferences(context:Context) {
     fun save(enabled:Boolean,from:String,until:String) { LocalTime.parse(from);LocalTime.parse(until);check(prefs.edit().putBoolean("enabled",enabled).putString("from",from).putString("until",until).commit()) }
     fun delivered(account:String,day:String)=prefs.getString("last-$account",null)==day
     fun mark(account:String,day:String) { check(prefs.edit().putString("last-$account",day).commit()) }
+    fun removeAccount(account:String) { check(prefs.edit().remove("last-$account").commit()) }
 }
 object HouseholdWork {
     fun schedule(context:Context) {
